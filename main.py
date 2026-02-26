@@ -4,8 +4,20 @@ from fastapi.middleware.cors import CORSMiddleware
 import httpx
 import os  # 환경변수 접근을 위한 모듈
 from dotenv import load_dotenv # .env 파일 로딩 라이브러리
+import joblib
+from schemas import SalesInput, SalesOutput  # pydantic 모델 import
+import pandas as pd
 
 load_dotenv()  # .env 파일 로딩
+
+# -------------------
+# 모델 로드
+# -------------------
+model = joblib.load('ml/ad.pkl')
+ad_model = model['model']
+print('✅모델 로드 완료!')
+print(f"저장 당시 sklearn 버전: {model['sklearn_version']}")
+
 
 app = FastAPI()
 
@@ -83,3 +95,17 @@ def get_festivals():
     
     # 받아온 데이터 리턴하기
     return data["response"]["body"]["items"]
+
+# 광고비에 따른 판매량 예측
+@app.post("/sales_predict" , response_model=SalesOutput)
+def sales_predict(data: SalesInput): 
+    
+    # 모델에 입력할 데이터 준비    
+    features = [[data.tv, data.radio, data.newspaper ]]        
+    X = pd.DataFrame(features, columns=['TV', 'Radio', 'Newspaper'])
+    
+    # 예측 수행
+    prediction = ad_model.predict(X)[0]
+
+    # 결과 반환
+    return SalesOutput(predicted_sales=round(float(prediction), 2))
